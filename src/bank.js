@@ -6,6 +6,15 @@ const { parseAlert } = require('./parser');
 // sent from normal phone numbers.
 const SENDER_RE = /^(?:[A-Za-z]{2}-[A-Za-z0-9]{3,9}(?:-[A-Za-z])?|[A-Z]{4,11})$/;
 
+// Verified business names shown by Google Messages or Truecaller, e.g. "HDFC Bank".
+const BANK_NAME_RE =
+  /\b(bank|upi|hdfc|icici|sbi|axis|kotak|pnb|canara|idfc|indusind|bandhan|federal|rbl|paytm|phonepe|gpay|google pay|amazon pay|bhim)\b/i;
+
+function looksLikeBankSender(sender) {
+  const s = sender.trim();
+  return SENDER_RE.test(s) || (s.length <= 40 && BANK_NAME_RE.test(s));
+}
+
 // Things that look like money messages but aren't a completed transaction.
 const NOISE_RE =
   /\b(otp|one[- ]time password|verification code|pre-?approved|apply now|congratulations|will be debited|is due|due on|min(imum)? amount due|requested? (money|rs)|collect request|mandate)\b/i;
@@ -13,7 +22,7 @@ const NOISE_RE =
 // sender: SMS header, or the notification's title/app label.
 function isBankMessage(sender, body) {
   if (!sender || !body) return false;
-  if (!SENDER_RE.test(sender.trim())) return false;
+  if (!looksLikeBankSender(sender)) return false;
   if (NOISE_RE.test(body)) return false;
   return parseAlert(body) !== null;
 }

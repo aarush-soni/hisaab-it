@@ -22,7 +22,7 @@ git push -u origin main       # create the empty repo on github.com first
 
 ## Turn on auto-capture (installed app)
 
-Hisaab It reads bank SMS from your messages app's notifications. Only messages from bank-style senders (like `AX-HDFCBK-S` or `HDFCBK`) are kept, OTPs are dropped, and nothing leaves the phone.
+Hisaab It reads bank SMS from your messages app's notifications, so it works with any messaging app (Google Messages, Truecaller, Samsung, Vivo and others): it finds the default SMS app and any app that posts message notifications. Only messages from bank-style senders (like `AX-HDFCBK-S`, `HDFCBK` or a verified name like `HDFC Bank`) are kept, OTPs are dropped, WhatsApp/Telegram are skipped to avoid duplicates, and nothing leaves the phone. Notifications must be switched on for your messaging app, otherwise there is nothing to read.
 
 1. Open the app and tap **Turn on** in the Auto-capture card, then switch on **Hisaab It**.
 2. If Android says "Restricted setting" (common for apps installed from a file on Android 13+): Settings > Apps > Hisaab It > top-right menu (three dots) > **Allow restricted settings**, then try again.

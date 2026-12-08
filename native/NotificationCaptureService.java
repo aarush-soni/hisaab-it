@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.provider.Telephony;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -29,7 +30,7 @@ public class NotificationCaptureService extends NotificationListenerService {
     private static final int MAX_QUEUE = 500;
     private static final int MAX_SEEN = 300;
 
-    // Messaging apps whose notifications we read. Add more package names here if needed.
+    // Known SMS apps (fallback). Other apps are found automatically, see isMessagingApp().
     private static final Set<String> SMS_APPS = new HashSet<>(Arrays.asList(
             "com.google.android.apps.messaging",
             "com.android.mms",
@@ -39,9 +40,20 @@ public class NotificationCaptureService extends NotificationListenerService {
             "com.truecaller"
     ));
 
+    // Chat apps are skipped: bank messages there would duplicate the SMS.
+    private static final Set<String> CHAT_APPS = new HashSet<>(Arrays.asList(
+            "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger",
+            "com.facebook.orca", "com.instagram.android", "com.snapchat.android"
+    ));
+
     // DLT header (AX-HDFCBK-S) or an all-caps brand header (HDFCBK). Must match bank.js.
     private static final Pattern SENDER = Pattern.compile(
             "^(?:[A-Za-z]{2}-[A-Za-z0-9]{3,9}(?:-[A-Za-z])?|[A-Z]{4,11})$");
+
+    // Verified business names shown by Google Messages or Truecaller, e.g. "HDFC Bank".
+    // Must match bank.js.
+    private static final Pattern BANK_NAME = Pattern.compile(
+            "(?i)\\b(bank|upi|hdfc|icici|sbi|axis|kotak|pnb|canara|idfc|indusind|bandhan|federal|rbl|paytm|phonepe|gpay|google pay|amazon pay|bhim)\\b");
 
     private static final Pattern OTP = Pattern.compile(
             "(?i)\\b(otp|one[- ]time password|verification code)\\b");
@@ -49,16 +61,17 @@ public class NotificationCaptureService extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
-            if (sbn == null || !SMS_APPS.contains(sbn.getPackageName())) return;
+            if (sbn == null) return;
             Notification n = sbn.getNotification();
             if (n == null || n.extras == null) return;
+            if (!isMessagingApp(sbn, n)) return;
             if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
 
             Bundle extras = n.extras;
             CharSequence titleCs = extras.getCharSequence(Notification.EXTRA_TITLE);
             if (titleCs == null) return;
             String title = titleCs.toString().trim();
-            if (!SENDER.matcher(title).matches()) return; // not a bank-style sender
+            if (!looksLikeBank(title)) return; // not a bank-style sender
 
             // Chat-style notifications can hold several messages; read them all.
             Parcelable[] msgs = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
@@ -78,6 +91,25 @@ public class NotificationCaptureService extends NotificationListenerService {
         } catch (Exception ignored) {
             // Never crash the listener.
         }
+    }
+
+    /** Any app that behaves like a messaging app: the default SMS app, a known SMS app, or one that
+     *  marks its notifications as messages (Google Messages, Truecaller, Samsung, Vivo, and so on). */
+    private boolean isMessagingApp(StatusBarNotification sbn, Notification n) {
+        String pkg = sbn.getPackageName();
+        if (pkg == null || CHAT_APPS.contains(pkg)) return false;
+        if (SMS_APPS.contains(pkg)) return true;
+        if (Notification.CATEGORY_MESSAGE.equals(n.category)) return true;
+        try {
+            return pkg.equals(Telephony.Sms.getDefaultSmsPackage(this));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static boolean looksLikeBank(String title) {
+        return SENDER.matcher(title).matches()
+                || (title.length() <= 40 && BANK_NAME.matcher(title).find());
     }
 
     static synchronized void record(Context ctx, String title, String text, long time) {

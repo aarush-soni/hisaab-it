@@ -69,5 +69,10 @@ console.log(failed === 0 ? 'All bank + report tests passed' : failed + ' check(s
   ok('saved contact name rejected', !isBankMessage('Rahul', body));
   ok('contact with digits rejected', !isBankMessage('Rahul 2', body));
   ok('phone number rejected', !isBankMessage('+919876543210', body));
+  ok('verified name HDFC Bank accepted', isBankMessage('HDFC Bank', body));
+  ok('verified name ICICI Bank accepted', isBankMessage('ICICI Bank', body));
+  ok('Paytm accepted', isBankMessage('Paytm', body));
+  ok('long personal text as sender rejected', !isBankMessage('Rahul told me about the bank yesterday evening ok', body));
+  ok('friend name rejected', !isBankMessage('Priya Sharma', body));
   console.log('Sender header tests done');
 })();
