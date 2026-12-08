@@ -42,3 +42,7 @@ Change `appId` in `capacitor.config.json` to your own, e.g. `com.yourname.hisaab
 - `native/` Android code for auto-capture (copied into the build by `scripts/add-native.js`)
 - `scripts/build-web.js` bundles `src/` for the app
 - `.github/workflows/build-apk.yml` cloud APK build
+
+## Updating the app without uninstalling
+
+Builds are signed with a fixed key stored as the GitHub secret `DEBUG_KEYSTORE_B64`, so a new APK installs over the old one. Without it, every build gets a new random key and Android says "App not installed" on updates. Keep a private backup of your `hisaab-debug.keystore` and never put it in the repo.

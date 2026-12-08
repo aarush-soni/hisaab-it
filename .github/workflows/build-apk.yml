@@ -39,6 +39,19 @@ jobs:
           node scripts/add-native.js
           npx cap sync android
 
+      # Same signing key every build, so a new APK installs over the old one.
+      - name: Use fixed signing key
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "Using fixed signing key"
+          else
+            echo "No signing key secret set: APK is signed with a temporary key"
+          fi
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
