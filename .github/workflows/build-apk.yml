@@ -1,9 +1,12 @@
-name: Build APK
+name: Build Hisaab It
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -39,8 +42,25 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Name the APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Hisaab It.apk"
+
+      # Download from the run page: arrives as "Hisaab It.zip" containing "Hisaab It.apk".
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: expense-tracker-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Hisaab It
+          path: dist/Hisaab It.apk
+
+      # Public link anyone can use (GitHub turns spaces in release file names into dots,
+      # so the release copy is named Hisaab-It.apk):
+      # https://github.com/OWNER/REPO/releases/latest/download/Hisaab-It.apk
+      - name: Publish public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "dist/Hisaab It.apk" dist/Hisaab-It.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest dist/Hisaab-It.apk --title "Hisaab It" --notes "Latest build of Hisaab It" --target "${{ github.sha }}"

@@ -1,8 +1,8 @@
 {
-  "name": "expense-tracker",
+  "name": "hisaab-it",
   "version": "0.1.0",
   "private": true,
-  "description": "Offline expense tracker for Indian UPI and bank alerts",
+  "description": "Hisaab It - offline money tracker for Indian UPI and bank alerts",
   "scripts": {
     "test": "node tests/test.js && node tests/test2.js",
     "build:web": "node scripts/build-web.js"

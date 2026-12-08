@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Expense Tracker</title>
+<title>Hisaab It</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --text:#14181f; --muted:#667085; --line:#e4e7ec; --in:#067647; --out:#b42318; --accent:#2457d6; }
   @media (prefers-color-scheme: dark) {
@@ -31,7 +31,7 @@
 </head>
 <body>
 <main>
-  <h1>Expense Tracker</h1>
+  <h1>Hisaab It</h1>
 
   <section id="banner" class="card banner hidden"></section>
 
@@ -62,7 +62,7 @@
 <script>
 (function () {
   var T = window.Tracker;
-  var KEY = 'et_ledger', SHOWN = 'et_last_report';
+  var KEY = 'hisaab_ledger', SHOWN = 'hisaab_last_report';
   var $ = function (id) { return document.getElementById(id); };
   var inr = function (n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
 
