@@ -36,6 +36,7 @@ jobs:
       - name: Create Android project
         run: |
           if [ ! -d android ]; then npx cap add android; fi
+          node scripts/add-native.js
           npx cap sync android
 
       - name: Build debug APK

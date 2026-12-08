@@ -58,3 +58,16 @@ check('first run no spam', monthEndReportDue(new Date(2027, 0, 2), null) === nul
 check('feb leap-safe last day', monthEndReportDue(new Date(2028, 1, 29, 9), '2028-01') === '2028-02');
 
 console.log(failed === 0 ? 'All bank + report tests passed' : failed + ' check(s) failed');
+
+// ---- Sender header shapes ----
+(function () {
+  const { isBankMessage } = require('../src/bank');
+  const body = 'Rs.250.00 debited from A/c XX1234 on 07-12-26 to VPA swiggy@icici (UPI Ref No 123456789012)';
+  const ok = (n, v) => { if (!v) { console.log('FAIL:', n); process.exitCode = 1; } };
+  ok('brand-only header accepted', isBankMessage('HDFCBK', body));
+  ok('DLT header with suffix accepted', isBankMessage('AX-HDFCBK-S', body));
+  ok('saved contact name rejected', !isBankMessage('Rahul', body));
+  ok('contact with digits rejected', !isBankMessage('Rahul 2', body));
+  ok('phone number rejected', !isBankMessage('+919876543210', body));
+  console.log('Sender header tests done');
+})();

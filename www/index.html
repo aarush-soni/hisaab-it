@@ -35,6 +35,12 @@
 
   <section id="banner" class="card banner hidden"></section>
 
+  <section class="card hidden" id="capture">
+    <strong>Auto-capture</strong>
+    <div class="sub" id="capStatus">Checking...</div>
+    <button id="capBtn" class="hidden">Turn on</button>
+  </section>
+
   <section class="card">
     <div class="sub" id="range"></div>
     <div class="row"><span>Received</span><span class="in" id="rec">₹0</span></div>
@@ -125,8 +131,39 @@
     render();
   };
 
+  // ---- Automatic capture (installed app only) ----
+  var cap = window.Capacitor;
+  var NC = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.NotificationCapture;
+
+  function syncCapture() {
+    if (!NC) return;
+    $('capture').classList.remove('hidden');
+    NC.isEnabled().then(function (r) {
+      $('capStatus').textContent = r.enabled
+        ? 'On. New bank alerts are added automatically.'
+        : 'Off. Turn it on so Hisaab It can read your bank alerts.';
+      $('capBtn').classList.toggle('hidden', !!r.enabled);
+      if (!r.enabled) return;
+      return NC.drain().then(function (d) {
+        var added = 0;
+        (d.items || []).forEach(function (it) {
+          var tx = T.bank.toTransaction(it.title, it.text, it.ts);
+          if (tx && ledger.add(tx)) added++;
+        });
+        if (added) { save(KEY, ledger.items); render(); }
+      });
+    }).catch(function () {});
+  }
+
+  if (NC) {
+    $('capBtn').onclick = function () { NC.openSettings(); };
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) syncCapture(); });
+    setInterval(function () { if (!document.hidden) syncCapture(); }, 8000);
+  }
+
   render();
   checkMonthEnd();
+  syncCapture();
 })();
 </script>
 </body>

@@ -20,6 +20,16 @@ git push -u origin main       # create the empty repo on github.com first
 2. After about 5-8 minutes open the finished run and download **Hisaab It** from Artifacts. Public link for anyone: `https://github.com/YOUR_USERNAME/hisaab-it/releases/latest/download/Hisaab-It.apk`
 3. Unzip it on your phone, install `Hisaab It.apk` (allow "install unknown apps" when asked).
 
+## Turn on auto-capture (installed app)
+
+Hisaab It reads bank SMS from your messages app's notifications. Only messages from bank-style senders (like `AX-HDFCBK-S` or `HDFCBK`) are kept, OTPs are dropped, and nothing leaves the phone.
+
+1. Open the app and tap **Turn on** in the Auto-capture card, then switch on **Hisaab It**.
+2. If Android says "Restricted setting" (common for apps installed from a file on Android 13+): Settings > Apps > Hisaab It > top-right menu (three dots) > **Allow restricted settings**, then try again.
+3. On Vivo/Funtouch: Settings > Battery > Background power consumption > Hisaab It > **Allow**, and allow Autostart, so alerts are not missed while the app is closed.
+
+Alerts that arrive while the app is closed are added the next time you open it.
+
 ## Before publishing
 
 Change `appId` in `capacitor.config.json` to your own, e.g. `com.yourname.hisaabit`. It cannot be changed after Play Store release.
@@ -29,5 +39,6 @@ Change `appId` in `capacitor.config.json` to your own, e.g. `com.yourname.hisaab
 - `src/` parser, bank detection, report logic (runs in Node and in the app)
 - `tests/` run with `npm test`
 - `www/index.html` the app screen
+- `native/` Android code for auto-capture (copied into the build by `scripts/add-native.js`)
 - `scripts/build-web.js` bundles `src/` for the app
 - `.github/workflows/build-apk.yml` cloud APK build

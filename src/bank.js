@@ -4,7 +4,7 @@ const { parseAlert } = require('./parser');
 // Indian bank SMS come from DLT headers like "AX-HDFCBK-S", "VM-SBIINB", "JD-ICICIT".
 // Personal numbers (+91 98xxxxxxx) never match, which blocks spoofed lookalikes
 // sent from normal phone numbers.
-const SENDER_RE = /^[A-Z]{2}-[A-Z0-9]{3,9}(-[A-Z])?$/i;
+const SENDER_RE = /^(?:[A-Za-z]{2}-[A-Za-z0-9]{3,9}(?:-[A-Za-z])?|[A-Z]{4,11})$/;
 
 // Things that look like money messages but aren't a completed transaction.
 const NOISE_RE =
