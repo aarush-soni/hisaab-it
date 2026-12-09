@@ -39,7 +39,8 @@ Change `appId` in `capacitor.config.json` to your own, e.g. `com.yourname.hisaab
 - `src/` parser, bank detection, report logic (runs in Node and in the app)
 - `tests/` run with `npm test`
 - `www/index.html` the app screen
-- `native/` Android code for auto-capture (copied into the build by `scripts/add-native.js`)
+- `native/` Android code for auto-capture, plus `native/res/` launcher icons and splash logo (copied into the build by `scripts/add-native.js`)
+- `assets/logo-original.png` the original logo; `store/icon-512.png` ready for the Play Store listing
 - `scripts/build-web.js` bundles `src/` for the app
 - `.github/workflows/build-apk.yml` cloud APK build
 
@@ -61,3 +62,10 @@ This tags the commit as `v1.0.0` and pushes it. GitHub builds a signed release A
 Normal pushes to `main` only build a test APK (Actions tab, artifact **Hisaab It**) and do not create a release. Version numbers: the tag sets the visible version (v1.2.3 is 1.2.3); the internal build number goes up on every build, so every APK installs over the last one.
 
 Release APKs are signed with the key in the `DEBUG_KEYSTORE_B64` secret. Before a Play Store release, create a separate upload key.
+
+## Features
+
+- Auto-capture of bank alerts from any messaging app's notifications
+- Monthly report any time (1st of the month up to today), shown automatically at month end
+- Personal / Business tags: tap a tag on a transaction to switch it; Hisaab It remembers the choice for that merchant. Filter the report by All / Personal / Business.
+- CSV export (opens in Excel and Google Sheets), shared through the Android share sheet. Merchant names that start with `=`, `+`, `-` or `@` are neutralised so a malicious SMS can't run a spreadsheet formula.

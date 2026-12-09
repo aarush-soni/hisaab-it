@@ -5,53 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hisaab It</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#14181f; --muted:#667085; --line:#e4e7ec; --in:#067647; --out:#b42318; --accent:#2457d6; }
+  :root { --bg:#f4f7f5; --card:#fff; --text:#12181a; --muted:#5f6f69; --line:#dfe7e3; --in:#067647; --out:#b42318; --accent:#0f7a46; --accent-text:#fff; --chip:#eef3f0; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#0f1115; --card:#181b22; --text:#eef0f4; --muted:#98a2b3; --line:#2a2f3a; --in:#47cd89; --out:#f97066; --accent:#7aa2ff; }
+    :root { --bg:#08110d; --card:#101b16; --text:#ecf3ef; --muted:#93a69d; --line:#21332b; --in:#47cd89; --out:#f97066; --accent:#3ddc84; --accent-text:#04140b; --chip:#17261f; }
   }
   * { box-sizing: border-box; }
-  body { margin:0; padding:16px; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
+  body { margin:0; padding:16px; padding-top:max(16px, env(safe-area-inset-top)); background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
   main { max-width: 520px; margin: 0 auto; display:grid; gap:14px; }
-  h1 { font-size:20px; margin:4px 0 0; }
+  header { display:flex; align-items:center; gap:10px; }
+  header img { width:40px; height:40px; border-radius:10px; }
+  h1 { font-size:21px; margin:0; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
   .sub { color:var(--muted); font-size:13px; }
   .row { display:flex; justify-content:space-between; align-items:baseline; padding:6px 0; }
   .in { color:var(--in); font-weight:600; } .out { color:var(--out); font-weight:600; }
   .big { font-size:26px; font-weight:700; }
   textarea, input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
-  textarea { min-height:84px; }
-  button { margin-top:8px; padding:11px 14px; border:0; border-radius:10px; background:var(--accent); color:#fff; font:inherit; font-weight:600; width:100%; }
+  textarea { min-height:84px; margin-top:6px; }
+  input { margin-top:8px; }
+  button { margin-top:8px; padding:11px 14px; border:0; border-radius:10px; background:var(--accent); color:var(--accent-text); font:inherit; font-weight:600; width:100%; }
+  button.ghost { background:var(--chip); color:var(--text); }
+  .seg { display:flex; gap:6px; margin:10px 0 4px; }
+  .seg button { margin:0; padding:8px 4px; background:var(--chip); color:var(--muted); font-size:14px; }
+  .seg button.on { background:var(--accent); color:var(--accent-text); }
+  .split { border-top:1px solid var(--line); margin-top:8px; padding-top:6px; }
+  .split .row { font-size:14px; padding:3px 0; }
   ul { list-style:none; padding:0; margin:0; }
-  li { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  li { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
   li:first-child { border-top:0; }
+  li .right { text-align:right; }
+  .tag { margin:4px 0 0; padding:4px 10px; width:auto; font-size:12px; border-radius:999px; background:var(--chip); color:var(--muted); }
+  .tag.business { background:var(--accent); color:var(--accent-text); }
   .banner { border-color:var(--accent); }
   .hidden { display:none; }
-  #msg { margin-top:8px; font-size:14px; min-height:20px; }
+  #msg, #exportMsg { margin-top:8px; font-size:14px; min-height:18px; color:var(--muted); }
+  details { margin-top:8px; font-size:13px; color:var(--muted); }
+  summary { cursor:pointer; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Hisaab It</h1>
+  <header>
+    <img src="logo.png" alt="" width="40" height="40">
+    <h1>Hisaab It</h1>
+  </header>
 
   <section id="banner" class="card banner hidden"></section>
 
   <section class="card hidden" id="capture">
     <strong>Auto-capture</strong>
     <div class="sub" id="capStatus">Checking...</div>
+    <div class="sub" id="capNote">Works with any messaging app that shows notifications. Keep notifications turned on for your messages app, including any "transactions" or "bank" category, or alerts can't be read.</div>
     <button id="capBtn" class="hidden">Turn on</button>
+    <details id="capHelp" class="hidden">
+      <summary>Android says "Restricted setting"?</summary>
+      Settings &gt; Apps &gt; Hisaab It &gt; menu (three dots, top right) &gt; Allow restricted settings. Then tap Turn on again.
+    </details>
   </section>
 
   <section class="card">
     <div class="sub" id="range"></div>
+    <div class="seg" id="seg">
+      <button data-f="all" class="on">All</button>
+      <button data-f="personal">Personal</button>
+      <button data-f="business">Business</button>
+    </div>
     <div class="row"><span>Received</span><span class="in" id="rec">₹0</span></div>
     <div class="row"><span>Spent</span><span class="out" id="spent">₹0</span></div>
     <div class="row"><span>Net</span><span class="big" id="net">₹0</span></div>
     <div id="cats"></div>
+    <div class="split hidden" id="split"></div>
+    <button class="ghost" id="export">Export this month as CSV</button>
+    <div id="exportMsg"></div>
   </section>
 
   <section class="card">
     <strong>Add a bank alert</strong>
-    <div class="sub">Paste a bank SMS here. Automatic capture comes in the next step.</div>
+    <div class="sub">Paste a bank SMS here if it wasn't captured automatically.</div>
     <input id="sender" placeholder="Sender, e.g. AX-HDFCBK-S" value="AX-HDFCBK-S">
     <textarea id="body" placeholder="Paste the alert text"></textarea>
     <button id="add">Add</button>
@@ -60,6 +90,7 @@
 
   <section class="card">
     <strong>This month's transactions</strong>
+    <div class="sub">Tap Personal / Business on a transaction to switch it. Hisaab It remembers your choice for that merchant.</div>
     <ul id="list"></ul>
   </section>
 </main>
@@ -68,18 +99,34 @@
 <script>
 (function () {
   var T = window.Tracker;
-  var KEY = 'hisaab_ledger', SHOWN = 'hisaab_last_report';
+  var KEY = 'hisaab_ledger', SHOWN = 'hisaab_last_report', TAGS = 'hisaab_merchant_tags';
   var $ = function (id) { return document.getElementById(id); };
   var inr = function (n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
 
   function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   var ledger = T.report.createLedger(load(KEY, []));
+  var merchantTags = load(TAGS, {});
+  var filter = 'all';
+
+  var mkey = function (m) { return (m || '').toLowerCase(); };
+
+  // New transactions pick up the tag you gave that merchant before, otherwise Personal.
+  function addTx(tx) {
+    var k = mkey(tx.merchant);
+    tx.tag = (k && merchantTags[k]) || 'personal';
+    return ledger.add(tx);
+  }
 
   function render() {
     var now = new Date();
-    var r = T.report.buildReport(ledger.items, now);
+    var r = T.report.buildReport(ledger.items, now, {}, filter);
     $('range').textContent = '1 ' + now.toLocaleString('en-IN', { month: 'long', year: 'numeric' }) +
       ' to ' + now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     $('rec').textContent = inr(r.received);
@@ -88,19 +135,97 @@
     $('net').className = 'big ' + (r.net < 0 ? 'out' : 'in');
 
     $('cats').innerHTML = Object.keys(r.byCategory).map(function (c) {
-      return '<div class="row sub"><span>' + c + '</span><span>' + inr(r.byCategory[c]) + '</span></div>';
+      return '<div class="row sub"><span>' + esc(c) + '</span><span>' + inr(r.byCategory[c]) + '</span></div>';
     }).join('');
 
+    // Personal / business split, shown once any business activity exists.
+    var b = r.byTag.business, p = r.byTag.personal;
+    var split = $('split');
+    if (filter === 'all' && (b.received || b.spent)) {
+      split.classList.remove('hidden');
+      split.innerHTML =
+        '<div class="row"><span>Personal</span><span><span class="in">+' + inr(p.received) + '</span> &nbsp; <span class="out">-' + inr(p.spent) + '</span></span></div>' +
+        '<div class="row"><span>Business</span><span><span class="in">+' + inr(b.received) + '</span> &nbsp; <span class="out">-' + inr(b.spent) + '</span></span></div>';
+    } else {
+      split.classList.add('hidden');
+    }
+
     var from = r.from.getTime();
-    var items = ledger.items.filter(function (t) { return t.ts >= from; })
-      .sort(function (a, b) { return b.ts - a.ts; });
-    $('list').innerHTML = items.length ? items.map(function (t) {
+    var rows = [];
+    ledger.items.forEach(function (t, i) {
+      if (t.ts >= from && (filter === 'all' || T.report.tagOf(t) === filter)) rows.push({ t: t, i: i });
+    });
+    rows.sort(function (a, b) { return b.t.ts - a.t.ts; });
+    $('list').innerHTML = rows.length ? rows.map(function (x) {
+      var t = x.t, tag = T.report.tagOf(t);
       var d = new Date(t.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      var name = (t.merchant || 'Unknown').replace(/</g, '&lt;');
-      return '<li><span>' + name + '<div class="sub">' + d + '</div></span><span class="' +
-        (t.type === 'credit' ? 'in' : 'out') + '">' + (t.type === 'credit' ? '+' : '-') + inr(t.amount) + '</span></li>';
-    }).join('') : '<li class="sub">Nothing yet this month.</li>';
+      return '<li><span>' + esc(t.merchant || 'Unknown') + '<div class="sub">' + d + '</div></span>' +
+        '<span class="right"><span class="' + (t.type === 'credit' ? 'in' : 'out') + '">' +
+        (t.type === 'credit' ? '+' : '-') + inr(t.amount) + '</span><br>' +
+        '<button class="tag ' + tag + '" data-i="' + x.i + '">' + (tag === 'business' ? 'Business' : 'Personal') + '</button></span></li>';
+    }).join('') : '<li class="sub">Nothing here yet this month.</li>';
   }
+
+  // Tap a tag to switch it, and remember it for that merchant.
+  $('list').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('button[data-i]') : null;
+    if (!btn) return;
+    var t = ledger.items[+btn.getAttribute('data-i')];
+    if (!t) return;
+    t.tag = T.report.tagOf(t) === 'business' ? 'personal' : 'business';
+    var k = mkey(t.merchant);
+    if (k) { merchantTags[k] = t.tag; save(TAGS, merchantTags); }
+    save(KEY, ledger.items);
+    render();
+  });
+
+  $('seg').addEventListener('click', function (e) {
+    var f = e.target.getAttribute && e.target.getAttribute('data-f');
+    if (!f) return;
+    filter = f;
+    Array.prototype.forEach.call($('seg').children, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-f') === f);
+    });
+    render();
+  });
+
+  // ---- Capacitor plugins (installed app only) ----
+  var cap = window.Capacitor;
+  var isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  function plugin(name) {
+    if (!isNative) return null;
+    try { if (cap.Plugins && cap.Plugins[name]) return cap.Plugins[name]; } catch (e) {}
+    try { if (typeof cap.registerPlugin === 'function') return cap.registerPlugin(name); } catch (e) {}
+    return null;
+  }
+
+  // ---- CSV export ----
+  function exportCsv(from, to, msgEl) {
+    var csv = T.csv.buildCsv(ledger.items, from, to);
+    var name = T.csv.csvFileName(from, to);
+    var FS = plugin('Filesystem'), SH = plugin('Share');
+    if (FS && SH) {
+      FS.writeFile({ path: name, data: csv, directory: 'CACHE', encoding: 'utf8' })
+        .then(function (r) { return SH.share({ title: name, url: r.uri, dialogTitle: 'Save or send your report' }); })
+        .then(function () { msgEl.textContent = ''; })
+        .catch(function (err) {
+          var m = String((err && err.message) || err || '');
+          msgEl.textContent = /cancel/i.test(m) ? '' : 'Could not export: ' + m;
+        });
+    } else {
+      // Plain browser fallback
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      msgEl.textContent = 'Saved ' + name;
+    }
+  }
+
+  $('export').onclick = function () {
+    var now = new Date();
+    exportCsv(new Date(now.getFullYear(), now.getMonth(), 1), now, $('exportMsg'));
+  };
 
   // Month-end report: shown on the last day, or on first open of the next month.
   function checkMonthEnd() {
@@ -114,26 +239,32 @@
     var r = T.report.buildFullMonthReport(ledger.items, new Date(y, m, 15));
     var b = $('banner');
     b.classList.remove('hidden');
-    b.innerHTML = '<strong>Your ' + new Date(y, m, 1).toLocaleString('en-IN', { month: 'long' }) + ' report</strong>' +
+    var biz = r.byTag.business;
+    b.innerHTML = '<strong>Your ' + esc(new Date(y, m, 1).toLocaleString('en-IN', { month: 'long' })) + ' report</strong>' +
       '<div class="row"><span>Received</span><span class="in">' + inr(r.received) + '</span></div>' +
       '<div class="row"><span>Spent</span><span class="out">' + inr(r.spent) + '</span></div>' +
-      '<button id="dismiss">Got it</button>';
+      ((biz.received || biz.spent)
+        ? '<div class="row sub"><span>of which business</span><span>+' + inr(biz.received) + ' / -' + inr(biz.spent) + '</span></div>' : '') +
+      '<button class="ghost" id="bannerExport">Export as CSV</button>' +
+      '<button id="dismiss">Got it</button><div class="sub" id="bannerMsg"></div>';
+    $('bannerExport').onclick = function () {
+      exportCsv(new Date(y, m, 1), new Date(y, m + 1, 0, 23, 59, 59, 999), $('bannerMsg'));
+    };
     $('dismiss').onclick = function () { save(SHOWN, due); b.classList.add('hidden'); };
   }
 
   $('add').onclick = function () {
     var tx = T.bank.toTransaction($('sender').value, $('body').value, Date.now());
     if (!tx) { $('msg').textContent = 'Not recognised as a bank debit/credit alert.'; return; }
-    if (!ledger.add(tx)) { $('msg').textContent = 'Already added.'; return; }
+    if (!addTx(tx)) { $('msg').textContent = 'Already added.'; return; }
     save(KEY, ledger.items);
     $('body').value = '';
     $('msg').textContent = 'Added ' + (tx.type === 'credit' ? '+' : '-') + inr(tx.amount) + '.';
     render();
   };
 
-  // ---- Automatic capture (installed app only) ----
-  var cap = window.Capacitor;
-  var NC = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.NotificationCapture;
+  // ---- Automatic capture ----
+  var NC = plugin('NotificationCapture');
 
   function syncCapture() {
     if (!NC) return;
@@ -143,12 +274,13 @@
         ? 'On. New bank alerts are added automatically.'
         : 'Off. Turn it on so Hisaab It can read your bank alerts.';
       $('capBtn').classList.toggle('hidden', !!r.enabled);
+      $('capHelp').classList.toggle('hidden', !!r.enabled);
       if (!r.enabled) return;
       return NC.drain().then(function (d) {
         var added = 0;
         (d.items || []).forEach(function (it) {
           var tx = T.bank.toTransaction(it.title, it.text, it.ts);
-          if (tx && ledger.add(tx)) added++;
+          if (tx && addTx(tx)) added++;
         });
         if (added) { save(KEY, ledger.items); render(); }
       });

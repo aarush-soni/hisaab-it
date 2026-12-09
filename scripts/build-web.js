@@ -17,7 +17,7 @@ for (const f of files) {
   code += 'defs[' + JSON.stringify(name) + '] = function(module, exports, require){\n';
   code += fs.readFileSync(path.join(srcDir, f), 'utf8') + '\n};\n';
 }
-code += 'window.Tracker = { parser: req("parser"), bank: req("bank"), report: req("report") };\n})();\n';
+code += 'window.Tracker = { parser: req("parser"), bank: req("bank"), report: req("report"), csv: req("csv") };\n})();\n';
 
 fs.writeFileSync(out, code);
 console.log('Built', path.relative(process.cwd(), out), '(' + files.length + ' modules)');

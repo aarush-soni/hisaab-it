@@ -85,3 +85,58 @@ if (!g.includes('signingConfigs')) {
   console.log('Release signing already configured');
 }
 fs.writeFileSync(gradlePath, g);
+
+// 5. Launcher icons and splash screen (replaces the default Capacitor ones).
+const resDir = path.join(mainDir, 'res');
+
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name), d = path.join(dst, e.name);
+    if (e.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+copyDir(path.join(root, 'native', 'res'), resDir);
+
+const write = (rel, text) => {
+  const f = path.join(resDir, rel);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, text);
+};
+const XML = '<?xml version="1.0" encoding="utf-8"?>\n';
+
+// One new colour name, so nothing in the Capacitor template can clash with it.
+write('values/hisaab_colors.xml',
+  XML + '<resources>\n    <color name="hisaab_icon_background">#01150E</color>\n</resources>\n');
+
+// Adaptive icons (Android 8+): our own background colour + the logo as foreground.
+const adaptive =
+  XML + '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+  '    <background android:drawable="@color/hisaab_icon_background"/>\n' +
+  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n' +
+  '</adaptive-icon>\n';
+write('mipmap-anydpi-v26/ic_launcher.xml', adaptive);
+write('mipmap-anydpi-v26/ic_launcher_round.xml', adaptive);
+console.log('Launcher icons installed');
+
+// Splash: swap the template's splash.png files for a solid colour with the logo in the middle.
+// Only done if the template really references @drawable/splash.
+const stylesPath = path.join(resDir, 'values', 'styles.xml');
+const usesSplash = fs.existsSync(stylesPath) && fs.readFileSync(stylesPath, 'utf8').includes('@drawable/splash');
+if (usesSplash) {
+  for (const d of fs.readdirSync(resDir).filter((x) => x.startsWith('drawable'))) {
+    const old = path.join(resDir, d, 'splash.png');
+    if (fs.existsSync(old)) fs.unlinkSync(old);
+  }
+  write('drawable/splash.xml',
+    XML + '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+    '    <item>\n        <shape android:shape="rectangle">\n' +
+    '            <solid android:color="@color/hisaab_icon_background"/>\n        </shape>\n    </item>\n' +
+    '    <item android:gravity="center" android:width="160dp" android:height="160dp">\n' +
+    '        <bitmap android:src="@drawable/hisaab_logo" android:gravity="fill"/>\n    </item>\n' +
+    '</layer-list>\n');
+  console.log('Splash screen replaced');
+} else {
+  console.log('Template splash not found in styles.xml: left unchanged');
+}
