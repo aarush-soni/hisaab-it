@@ -1,8 +1,11 @@
 name: Build Hisaab It
 
+# Every push to main builds a test APK (download it from the run page).
+# Pushing a tag like v1.0.0 also publishes a numbered GitHub release with the APK attached.
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -13,12 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history and tags, used for release notes
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -32,49 +37,104 @@ jobs:
       - name: Build web bundle
         run: npm run build:web
 
+      # Tag v1.2.3 gives version 1.2.3. Other builds get <package.json version>-dev.
+      # versionCode is the run number, so every build is newer than the last one and installs over it.
+      - name: Work out version
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Tag must look like v1.2.3 (got $TAG)"; exit 1
+            fi
+            NAME="${TAG#v}"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            NAME="$(node -p "require('./package.json').version")-dev"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Version $NAME (code $GITHUB_RUN_NUMBER)"
+
       # The android/ folder is generated here so you never have to build it on your phone.
       - name: Create Android project
+        env:
+          VERSION_NAME: ${{ steps.ver.outputs.name }}
+          VERSION_CODE: ${{ steps.ver.outputs.code }}
         run: |
           if [ ! -d android ]; then npx cap add android; fi
           node scripts/add-native.js
           npx cap sync android
+          echo "--- version and signing lines in build.gradle ---"
+          grep -nE "versionCode|versionName|signingConfig|storeFile|keyAlias" android/app/build.gradle
 
       # Same signing key every build, so a new APK installs over the old one.
       - name: Use fixed signing key
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            echo "$KS" | base64 -d > ~/.android/debug.keystore
-            echo "Using fixed signing key"
-          else
-            echo "No signing key secret set: APK is signed with a temporary key"
+          if [ -z "$KS" ]; then
+            echo "Secret DEBUG_KEYSTORE_B64 is missing. Add it, then run again."; exit 1
           fi
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+          echo "Using fixed signing key"
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
       - name: Name the APK
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Hisaab It.apk"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          ls -l android/app/build/outputs/apk/release/
+          cp "$APK" "dist/Hisaab It.apk"
+          cp "$APK" "dist/Hisaab-It.apk"
 
-      # Download from the run page: arrives as "Hisaab It.zip" containing "Hisaab It.apk".
+      # Prints the signing certificate. It must be the same on every build.
+      - name: Check APK signature
+        run: |
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)"
+          "$APKSIGNER" verify --print-certs "dist/Hisaab It.apk" || echo "Could not verify signature"
+
+      # Test builds: download from the run page as "Hisaab It.zip" containing "Hisaab It.apk".
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Hisaab It
           path: dist/Hisaab It.apk
 
-      # Public link anyone can use (GitHub turns spaces in release file names into dots,
-      # so the release copy is named Hisaab-It.apk):
-      # https://github.com/OWNER/REPO/releases/latest/download/Hisaab-It.apk
-      - name: Publish public release
+      # Tag builds only. GitHub turns spaces in release file names into dots, so the files are
+      # named Hisaab-It.apk (same name every release, so the "latest" link never changes)
+      # and Hisaab-It-v1.2.3.apk (this version, for keeping).
+      - name: Publish GitHub release
+        if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          cp "dist/Hisaab It.apk" dist/Hisaab-It.apk
+          cp "dist/Hisaab-It.apk" "dist/Hisaab-It-${TAG}.apk"
+
+          PREV="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)"
+          if [ -n "$PREV" ]; then
+            CHANGES="$(git log --pretty='- %s' "${PREV}..${TAG}")"
+          else
+            CHANGES="$(git log --pretty='- %s' "${TAG}")"
+          fi
+
+          {
+            echo "## What's new"
+            echo "$CHANGES"
+            echo
+            echo "## Install"
+            echo "Download **Hisaab-It.apk** below and open it. If Android asks, allow installs from this source."
+            echo "Already have Hisaab It? It installs over the old version and keeps your data."
+          } > notes.md
+
+          gh release create "$TAG" "dist/Hisaab-It.apk" "dist/Hisaab-It-${TAG}.apk" \
+            --title "Hisaab It ${TAG}" --notes-file notes.md --verify-tag --latest
+
+          # Remove the old rolling release from earlier setups, if it exists.
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/Hisaab-It.apk --title "Hisaab It" --notes "Latest build of Hisaab It" --target "${{ github.sha }}"

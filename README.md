@@ -46,3 +46,18 @@ Change `appId` in `capacitor.config.json` to your own, e.g. `com.yourname.hisaab
 ## Updating the app without uninstalling
 
 Builds are signed with a fixed key stored as the GitHub secret `DEBUG_KEYSTORE_B64`, so a new APK installs over the old one. Without it, every build gets a new random key and Android says "App not installed" on updates. Keep a private backup of your `hisaab-debug.keystore` and never put it in the repo.
+
+## Publishing a numbered release
+
+```bash
+cd ~/hisaab-it
+bash release.sh 1.0.0
+```
+
+This tags the commit as `v1.0.0` and pushes it. GitHub builds a signed release APK and publishes a **Releases** entry with notes made from your commit messages, `Hisaab-It.apk` and `Hisaab-It-v1.0.0.apk` attached. Older releases stay on the page. The newest one is always at:
+
+`https://github.com/aarush-soni/hisaab-it/releases/latest/download/Hisaab-It.apk`
+
+Normal pushes to `main` only build a test APK (Actions tab, artifact **Hisaab It**) and do not create a release. Version numbers: the tag sets the visible version (v1.2.3 is 1.2.3); the internal build number goes up on every build, so every APK installs over the last one.
+
+Release APKs are signed with the key in the `DEBUG_KEYSTORE_B64` secret. Before a Play Store release, create a separate upload key.
