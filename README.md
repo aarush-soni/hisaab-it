@@ -69,3 +69,7 @@ Release APKs are signed with the key in the `DEBUG_KEYSTORE_B64` secret. Before 
 - Monthly report any time (1st of the month up to today), shown automatically at month end
 - Personal / Business tags: tap a tag on a transaction to switch it; Hisaab It remembers the choice for that merchant. Filter the report by All / Personal / Business.
 - CSV export (opens in Excel and Google Sheets), shared through the Android share sheet. Merchant names that start with `=`, `+`, `-` or `@` are neutralised so a malicious SMS can't run a spreadsheet formula.
+
+## Opening animation
+
+On launch the app shows your logo on the same dark green as the Android splash, pops it with a glow, flies it up into the header and lets the cards rise in. A tap skips it, and it is off when the phone's "remove animations" setting is on. Timings are the three constants at the top of the last `<script>` in `www/index.html`: `HOLD` (logo pause), `FLY` (flight), `CARDS_AT` (when cards start).

@@ -136,6 +136,16 @@ if (usesSplash) {
     '    <item android:gravity="center" android:width="160dp" android:height="160dp">\n' +
     '        <bitmap android:src="@drawable/hisaab_logo" android:gravity="fill"/>\n    </item>\n' +
     '</layer-list>\n');
+  // Android 12+ draws its own splash first: make it the same dark green so it flows into the animation.
+  let styles = fs.readFileSync(stylesPath, 'utf8');
+  if (/parent="Theme\.SplashScreen"/.test(styles) && !styles.includes('windowSplashScreenBackground')) {
+    const line = '<item name="android:background">@drawable/splash</item>';
+    if (styles.includes(line)) {
+      styles = styles.replace(line, line + '\n        <item name="windowSplashScreenBackground">@color/hisaab_icon_background</item>');
+      fs.writeFileSync(stylesPath, styles);
+      console.log('System splash background set');
+    }
+  }
   console.log('Splash screen replaced');
 } else {
   console.log('Template splash not found in styles.xml: left unchanged');

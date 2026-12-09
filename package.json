@@ -1,6 +1,6 @@
 {
   "name": "hisaab-it",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Hisaab It - offline money tracker for Indian UPI and bank alerts",
   "scripts": {

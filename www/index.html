@@ -41,9 +41,36 @@
   #msg, #exportMsg { margin-top:8px; font-size:14px; min-height:18px; color:var(--muted); }
   details { margin-top:8px; font-size:13px; color:var(--muted); }
   summary { cursor:pointer; }
+
+  /* ---- Opening animation ---- */
+  #intro { position:fixed; inset:0; z-index:100; background:#01150E; display:flex; align-items:center; justify-content:center;
+           transition:background-color .65s ease; animation:introFailsafe 0s linear 4s forwards; }
+  #intro.fade { background-color:rgba(1,21,14,0); pointer-events:none; }
+  @keyframes introFailsafe { to { visibility:hidden; pointer-events:none; } }
+  .introMark { position:relative; width:160px; height:160px; animation:introPop .8s cubic-bezier(.34,1.56,.64,1) both; }
+  .introMark img { position:relative; display:block; width:100%; height:100%; }
+  .introMark::before { content:""; position:absolute; inset:-14%; border-radius:50%;
+    background:radial-gradient(circle, rgba(61,220,132,.55), rgba(61,220,132,0) 65%); animation:introGlow 1.1s ease-out both; }
+  .introMark.fly::before { display:none; }
+  @keyframes introPop { 0% { transform:scale(.9); } 60% { transform:scale(1.07); } 100% { transform:scale(1); } }
+  @keyframes introGlow { 0% { opacity:0; transform:scale(.6); } 35% { opacity:1; } 100% { opacity:0; transform:scale(1.7); } }
+  .introText { position:absolute; left:0; right:0; top:calc(50% + 108px); text-align:center; color:#ecf3ef;
+    font-weight:700; font-size:22px; letter-spacing:.3px; animation:introText .6s ease .25s both; }
+  .introText.gone { animation:introTextOut .25s ease both; }
+  @keyframes introTextOut { from { opacity:1; } to { opacity:0; } }
+  @keyframes introText { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  body.intro-run header img { visibility:hidden; }
+  body.intro-run main > section, body.intro-run header h1 { opacity:0; }
+  body.intro-go main > section, body.intro-go header h1 { animation:introRise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i, 0) * 70ms); }
+  @keyframes introRise { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { #intro { display:none; } }
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true">
+  <div class="introMark"><img src="logo-large.png" alt=""></div>
+  <div class="introText">Hisaab It</div>
+</div>
 <main>
   <header>
     <img src="logo.png" alt="" width="40" height="40">
@@ -296,6 +323,53 @@
   render();
   checkMonthEnd();
   syncCapture();
+})();
+</script>
+<script>
+// Opening animation: logo pops, flies up into the header, cards rise in. Tap to skip.
+(function () {
+  var intro = document.getElementById('intro');
+  if (!intro) return;
+  var HOLD = 900;        // ms the logo stays centred (pop + glow)
+  var FLY = 650;         // ms for the logo to fly into the header
+  var CARDS_AT = 150;    // ms after the fly starts, cards begin to rise
+  var body = document.body, done = false;
+
+  function cleanup() {
+    body.classList.remove('intro-run', 'intro-go');
+    if (intro.parentNode) intro.parentNode.removeChild(intro);
+  }
+  function finish() { if (done) return; done = true; cleanup(); }
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) { finish(); return; }
+
+  try {
+    var secs = document.querySelectorAll('main > section');
+    for (var i = 0; i < secs.length; i++) secs[i].style.setProperty('--i', i);
+    body.classList.add('intro-run');
+    intro.addEventListener('click', finish);
+
+    setTimeout(function () {
+      if (done) return;
+      var mark = intro.querySelector('.introMark');
+      var target = document.querySelector('header img');
+      var a = mark.getBoundingClientRect(), t = target.getBoundingClientRect();
+      mark.style.animation = 'none';
+      mark.classList.add('fly');
+      void mark.offsetWidth;
+      mark.style.transition = 'transform ' + FLY + 'ms cubic-bezier(.65,0,.35,1)';
+      mark.style.transform = 'translate(' + ((t.left + t.width / 2) - (a.left + a.width / 2)) + 'px,' +
+        ((t.top + t.height / 2) - (a.top + a.height / 2)) + 'px) scale(' + (t.width / a.width) + ')';
+      intro.querySelector('.introText').classList.add('gone');
+      intro.classList.add('fade');
+      setTimeout(function () { if (!done) body.classList.add('intro-go'); }, CARDS_AT);
+      // overlay goes once the logo has landed; the page keeps its classes until the last card has risen
+      setTimeout(function () { if (!done && intro.parentNode) intro.parentNode.removeChild(intro); }, FLY + 60);
+      setTimeout(finish, CARDS_AT + secs.length * 70 + 700);
+    }, HOLD);
+  } catch (e) { finish(); }
+  setTimeout(finish, 4500);  // safety net
 })();
 </script>
 </body>
