@@ -73,3 +73,13 @@ Release APKs are signed with the key in the `DEBUG_KEYSTORE_B64` secret. Before 
 ## Opening animation
 
 On launch the app shows your logo on the same dark green as the Android splash, pops it with a glow, flies it up into the header and lets the cards rise in. A tap skips it, and it is off when the phone's "remove animations" setting is on. Timings are the three constants at the top of the last `<script>` in `www/index.html`: `HOLD` (logo pause), `FLY` (flight), `CARDS_AT` (when cards start).
+
+## Bank accounts (v1.3)
+
+Hisaab It works out the bank and the last digits of the account or card from each alert, so the same account is grouped together even when the bank uses different sender names. The **Accounts** card shows received and spent per account for the month. Tap an account to see only its report, its transactions, and a CSV export for just that account. The month-end summary lists each account as well.
+
+## Alerts it could not read
+
+If something looks like a bank alert but cannot be understood, it is kept in a **Couldn't read these alerts** card (on your phone only) with a Copy button, so the format can be added later. Failed, declined and future-dated payments, and OTP messages that carry a code, are ignored on purpose. A normal alert that only has "Never share OTP" in its footer is now read correctly.
+
+Parser formats covered: `Rs.`, `Rs`, `INR`, `₹`, `Rs:`, `Rs.6,000/-`, Dr./Cr., balance printed before the amount, credit/debit cards, masked numbers like XX1234.

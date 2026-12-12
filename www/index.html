@@ -39,6 +39,13 @@
   .banner { border-color:var(--accent); }
   .hidden { display:none; }
   #msg, #exportMsg { margin-top:8px; font-size:14px; min-height:18px; color:var(--muted); }
+  .acct { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; margin:6px 0 0; padding:10px 12px; text-align:left;
+          background:var(--chip); color:var(--text); border:2px solid transparent; font-weight:500; }
+  .acct.on { border-color:var(--accent); }
+  .acct .nm { display:block; font-weight:600; }
+  .acct .sm { display:block; font-size:12px; color:var(--muted); font-weight:400; }
+  .acct .amts { text-align:right; font-size:14px; white-space:nowrap; }
+  pre.raw { white-space:pre-wrap; word-break:break-word; font:13px/1.4 ui-monospace, monospace; background:var(--chip); border-radius:10px; padding:8px; margin:6px 0 0; user-select:text; }
   details { margin-top:8px; font-size:13px; color:var(--muted); }
   summary { cursor:pointer; }
 
@@ -88,6 +95,19 @@
       <summary>Android says "Restricted setting"?</summary>
       Settings &gt; Apps &gt; Hisaab It &gt; menu (three dots, top right) &gt; Allow restricted settings. Then tap Turn on again.
     </details>
+  </section>
+
+  <section class="card hidden" id="unread">
+    <strong>Couldn't read these alerts</strong>
+    <div class="sub">These looked like bank alerts but Hisaab It couldn't understand them, so nothing was added. They stay on your phone. You can add the amount below by pasting the text, and please send a copy to the developer so it can be fixed.</div>
+    <div id="unreadList"></div>
+    <button class="ghost" id="unreadClear">Dismiss all</button>
+  </section>
+
+  <section class="card hidden" id="accounts">
+    <strong>Accounts</strong>
+    <div class="sub">This month, by bank account. Tap one to see only that account.</div>
+    <div id="acctList"></div>
   </section>
 
   <section class="card">
@@ -140,7 +160,23 @@
 
   var ledger = T.report.createLedger(load(KEY, []));
   var merchantTags = load(TAGS, {});
-  var filter = 'all';
+  var filter = 'all';          // all | personal | business
+  var acctFilter = 'all';      // all | an account key
+  var acctRows = [];
+  var UNREAD = 'hisaab_unread';
+  var unread = load(UNREAD, []);
+
+  // Entries saved by older versions have no bank yet: work it out from the sender they kept.
+  (function backfill() {
+    var changed = false;
+    ledger.items.forEach(function (t) {
+      if (!('bank' in t)) { t.bank = T.banks.identifyBank(t.sender, '') || null; changed = true; }
+      if (t.account && !t.accountType) { t.accountType = 'account'; changed = true; }
+    });
+    if (changed) save(KEY, ledger.items);
+  })();
+
+  function filters() { return { tag: filter, account: acctFilter }; }
 
   var mkey = function (m) { return (m || '').toLowerCase(); };
 
@@ -153,9 +189,16 @@
 
   function render() {
     var now = new Date();
-    var r = T.report.buildReport(ledger.items, now, {}, filter);
-    $('range').textContent = '1 ' + now.toLocaleString('en-IN', { month: 'long', year: 'numeric' }) +
+    var r = T.report.buildReport(ledger.items, now, {}, filters());
+    if (acctFilter !== 'all' && !r.byAccount[acctFilter]) {   // that account has nothing this month
+      acctFilter = 'all';
+      r = T.report.buildReport(ledger.items, now, {}, filters());
+    }
+    var scope = acctFilter !== 'all' ? r.byAccount[acctFilter].label + ' · ' : '';
+    $('range').textContent = scope + '1 ' + now.toLocaleString('en-IN', { month: 'long', year: 'numeric' }) +
       ' to ' + now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    $('export').textContent = (acctFilter !== 'all' || filter !== 'all') ? 'Export this view as CSV' : 'Export this month as CSV';
+    renderAccounts(r);
     $('rec').textContent = inr(r.received);
     $('spent').textContent = inr(r.spent);
     $('net').textContent = (r.net < 0 ? '-' : '') + inr(Math.abs(r.net));
@@ -180,18 +223,49 @@
     var from = r.from.getTime();
     var rows = [];
     ledger.items.forEach(function (t, i) {
-      if (t.ts >= from && (filter === 'all' || T.report.tagOf(t) === filter)) rows.push({ t: t, i: i });
+      if (t.ts >= from && T.report.matches(t, filters())) rows.push({ t: t, i: i });
     });
     rows.sort(function (a, b) { return b.t.ts - a.t.ts; });
     $('list').innerHTML = rows.length ? rows.map(function (x) {
       var t = x.t, tag = T.report.tagOf(t);
       var d = new Date(t.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      return '<li><span>' + esc(t.merchant || 'Unknown') + '<div class="sub">' + d + '</div></span>' +
+      var where = r.accounts.length > 1 ? ' · ' + esc(T.banks.accountLabel(t)) : '';
+      return '<li><span>' + esc(t.merchant || 'Unknown') + '<div class="sub">' + d + where + '</div></span>' +
         '<span class="right"><span class="' + (t.type === 'credit' ? 'in' : 'out') + '">' +
         (t.type === 'credit' ? '+' : '-') + inr(t.amount) + '</span><br>' +
         '<button class="tag ' + tag + '" data-i="' + x.i + '">' + (tag === 'business' ? 'Business' : 'Personal') + '</button></span></li>';
     }).join('') : '<li class="sub">Nothing here yet this month.</li>';
   }
+
+  function renderAccounts(r) {
+    var card = $('accounts');
+    if (!r.accounts.length) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    var totR = 0, totS = 0, totN = 0;
+    r.accounts.forEach(function (a) { totR += a.received; totS += a.spent; totN += a.count; });
+    acctRows = [null].concat(r.accounts);
+    var amts = function (rec, sp) {
+      return '<span class="amts"><span class="in">+' + inr(rec) + '</span><br><span class="out">-' + inr(sp) + '</span></span>';
+    };
+    var html = '<button class="acct' + (acctFilter === 'all' ? ' on' : '') + '" data-a="0"><span><span class="nm">All accounts</span>' +
+      '<span class="sm">' + r.accounts.length + (r.accounts.length === 1 ? ' account' : ' accounts') + ' · ' + totN + ' transactions</span></span>' +
+      amts(Math.round(totR * 100) / 100, Math.round(totS * 100) / 100) + '</button>';
+    r.accounts.forEach(function (a, i) {
+      var rem = a.label.slice(a.bank.length).trim();
+      var kind = rem.indexOf('card') === 0 ? 'Card ' + rem.slice(5) : (rem ? 'Account ' + rem : 'No account number');
+      html += '<button class="acct' + (acctFilter === a.key ? ' on' : '') + '" data-a="' + (i + 1) + '"><span><span class="nm">' + esc(a.bank) +
+        '</span><span class="sm">' + esc(kind) + ' · ' + a.count + (a.count === 1 ? ' transaction' : ' transactions') + '</span></span>' + amts(a.received, a.spent) + '</button>';
+    });
+    $('acctList').innerHTML = html;
+  }
+
+  $('acctList').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('button[data-a]') : null;
+    if (!btn) return;
+    var a = acctRows[+btn.getAttribute('data-a')];
+    acctFilter = a ? a.key : 'all';
+    render();
+  });
 
   // Tap a tag to switch it, and remember it for that merchant.
   $('list').addEventListener('click', function (e) {
@@ -227,9 +301,9 @@
   }
 
   // ---- CSV export ----
-  function exportCsv(from, to, msgEl) {
-    var csv = T.csv.buildCsv(ledger.items, from, to);
-    var name = T.csv.csvFileName(from, to);
+  function exportCsv(from, to, msgEl, items, scope) {
+    var csv = T.csv.buildCsv(items, from, to);
+    var name = T.csv.csvFileName(from, to, scope);
     var FS = plugin('Filesystem'), SH = plugin('Share');
     if (FS && SH) {
       FS.writeFile({ path: name, data: csv, directory: 'CACHE', encoding: 'utf8' })
@@ -251,7 +325,14 @@
 
   $('export').onclick = function () {
     var now = new Date();
-    exportCsv(new Date(now.getFullYear(), now.getMonth(), 1), now, $('exportMsg'));
+    var items = ledger.items.filter(function (t) { return T.report.matches(t, filters()); });
+    var scope = '';
+    if (acctFilter !== 'all') {
+      var one = items[0] || ledger.items.filter(function (t) { return T.banks.accountKey(t) === acctFilter; })[0];
+      scope = one ? T.banks.accountPlainLabel(one) : '';
+    }
+    if (filter !== 'all') scope += ' ' + filter;
+    exportCsv(new Date(now.getFullYear(), now.getMonth(), 1), now, $('exportMsg'), items, scope.trim());
   };
 
   // Month-end report: shown on the last day, or on first open of the next month.
@@ -272,10 +353,13 @@
       '<div class="row"><span>Spent</span><span class="out">' + inr(r.spent) + '</span></div>' +
       ((biz.received || biz.spent)
         ? '<div class="row sub"><span>of which business</span><span>+' + inr(biz.received) + ' / -' + inr(biz.spent) + '</span></div>' : '') +
+      (r.accounts.length > 1 ? r.accounts.map(function (a) {
+        return '<div class="row sub"><span>' + esc(a.label) + '</span><span>+' + inr(a.received) + ' / -' + inr(a.spent) + '</span></div>';
+      }).join('') : '') +
       '<button class="ghost" id="bannerExport">Export as CSV</button>' +
       '<button id="dismiss">Got it</button><div class="sub" id="bannerMsg"></div>';
     $('bannerExport').onclick = function () {
-      exportCsv(new Date(y, m, 1), new Date(y, m + 1, 0, 23, 59, 59, 999), $('bannerMsg'));
+      exportCsv(new Date(y, m, 1), new Date(y, m + 1, 0, 23, 59, 59, 999), $('bannerMsg'), ledger.items, '');
     };
     $('dismiss').onclick = function () { save(SHOWN, due); b.classList.add('hidden'); };
   }
@@ -289,6 +373,25 @@
     $('msg').textContent = 'Added ' + (tx.type === 'credit' ? '+' : '-') + inr(tx.amount) + '.';
     render();
   };
+
+  // ---- Alerts that could not be read ----
+  function renderUnread() {
+    $('unread').classList.toggle('hidden', !unread.length);
+    $('unreadList').innerHTML = unread.map(function (u, i) {
+      var d = new Date(u.ts).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      return '<div class="sub" style="margin-top:8px">' + esc(d) + ' · ' + esc(u.title) + '</div><pre class="raw">' + esc(u.text) + '</pre>' +
+        '<button class="ghost" data-copy="' + i + '">Copy text</button>';
+    }).join('');
+  }
+  $('unreadList').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-copy]') : null;
+    if (!b) return;
+    var u = unread[+b.getAttribute('data-copy')];
+    try {
+      navigator.clipboard.writeText(u.text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Press and hold the text to copy'; });
+    } catch (err) { b.textContent = 'Press and hold the text to copy'; }
+  });
+  $('unreadClear').onclick = function () { unread = []; save(UNREAD, unread); renderUnread(); };
 
   // ---- Automatic capture ----
   var NC = plugin('NotificationCapture');
@@ -304,11 +407,16 @@
       $('capHelp').classList.toggle('hidden', !!r.enabled);
       if (!r.enabled) return;
       return NC.drain().then(function (d) {
-        var added = 0;
+        var added = 0, missed = false;
         (d.items || []).forEach(function (it) {
           var tx = T.bank.toTransaction(it.title, it.text, it.ts);
-          if (tx && addTx(tx)) added++;
+          if (tx) { if (addTx(tx)) added++; }
+          else if (T.bank.looksLikeMissedAlert(it.title, it.text)) {
+            unread.push({ title: it.title, text: it.text, ts: it.ts });
+            missed = true;
+          }
         });
+        if (missed) { unread = unread.slice(-20); save(UNREAD, unread); renderUnread(); }
         if (added) { save(KEY, ledger.items); render(); }
       });
     }).catch(function () {});
@@ -321,6 +429,7 @@
   }
 
   render();
+  renderUnread();
   checkMonthEnd();
   syncCapture();
 })();

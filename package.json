@@ -1,10 +1,10 @@
 {
   "name": "hisaab-it",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Hisaab It - offline money tracker for Indian UPI and bank alerts",
   "scripts": {
-    "test": "node tests/test.js && node tests/test2.js && node tests/test3.js",
+    "test": "node tests/test.js && node tests/test2.js && node tests/test3.js && node tests/test4.js",
     "build:web": "node scripts/build-web.js"
   },
   "dependencies": {

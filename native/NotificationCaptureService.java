@@ -55,8 +55,11 @@ public class NotificationCaptureService extends NotificationListenerService {
     private static final Pattern BANK_NAME = Pattern.compile(
             "(?i)\\b(bank|upi|hdfc|icici|sbi|axis|kotak|pnb|canara|idfc|indusind|bandhan|federal|rbl|paytm|phonepe|gpay|google pay|amazon pay|bhim)\\b");
 
+    // A real one-time-password message carries the code ("OTP is 123456"). Bank alerts that only end
+    // with "Never share OTP/PIN" have no code and must be kept. Must match OTP_CODE_RE in bank.js.
     private static final Pattern OTP = Pattern.compile(
-            "(?i)\\b(otp|one[- ]time password|verification code)\\b");
+            "(?i)\\b(?:otp|verification code|security code|one[- ]time (?:password|code))\\b\\W{0,12}(?:is\\W{0,3})?\\d{4,8}\\b"
+                    + "|\\b\\d{4,8}\\b\\s+is\\s+(?:your|the|an?)\\s+(?:otp|verification code|security code|one[- ]time (?:password|code))");
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
